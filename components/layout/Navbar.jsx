@@ -71,7 +71,7 @@ export default function Navbar() {
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? "Close menu" : "Open menu"}
-          className="btn btn-ghost btn-square ml-auto text-base-content sm:hidden"
+          className="btn btn-ghost btn-square ml-auto text-base-content sm:ml-0 lg:hidden"
         >
           {open ? (
             <svg
