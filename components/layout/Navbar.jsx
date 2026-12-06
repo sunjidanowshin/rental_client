@@ -53,6 +53,9 @@ export default function Navbar() {
 
     setOpen(false);
     toast.success("You have been logged out.");
+    // Full reload clears every bit of client session state; a router push can
+    // race with PrivateRoute's redirect while the session is being cleared.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/");
   }
 
