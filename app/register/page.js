@@ -1,4 +1,5 @@
-import ComingSoon from "@/components/ComingSoon";
+import AuthShell from "@/components/auth/AuthShell";
+import RegisterForm from "@/components/auth/RegisterForm";
 
 export const metadata = {
   title: "Register",
@@ -6,10 +7,11 @@ export const metadata = {
 
 export default function RegisterPage() {
   return (
-    <ComingSoon
+    <AuthShell
       title="Create your account"
-      description="Sign up with your name, email, photo, and password to start renting or listing equipment."
-      note="Registration is part of the next milestone."
-    />
+      description="Join RentGear to rent equipment from verified owners — or list your own gear."
+    >
+      <RegisterForm />
+    </AuthShell>
   );
 }
