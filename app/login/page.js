@@ -1,15 +1,20 @@
-import ComingSoon from "@/components/ComingSoon";
+import AuthShell from "@/components/auth/AuthShell";
+import LoginForm from "@/components/auth/LoginForm";
+import { safeRedirect } from "@/lib/validation";
 
 export const metadata = {
   title: "Login",
 };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }) {
+  const params = await searchParams;
+
   return (
-    <ComingSoon
+    <AuthShell
       title="Welcome back"
-      description="Login with email and password or Google is coming next, powered by BetterAuth."
-      note="Authentication is part of the next milestone."
-    />
+      description="Login to book equipment, save your favourites, and track every rental."
+    >
+      <LoginForm redirectTo={safeRedirect(params?.redirect)} />
+    </AuthShell>
   );
 }
