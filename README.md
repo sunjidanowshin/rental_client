@@ -5,9 +5,9 @@ their gear and customers browse, book, and rent it for a specific period. This
 repository is the **Next.js client** for the platform, built for
 **Assignment 9 — Category 003**.
 
-> **Status:** Day 1 — project setup, theme, layout shell, and placeholder pages.
-> Authentication, dashboards, equipment flows, and Stripe payments are planned
-> in the next milestones.
+> **Status:** Day 2 — project setup, theme, layout shell, and email/password
+> authentication with a protected dashboard. Equipment flows, role dashboards,
+> and Stripe payments are planned in the next milestones.
 
 ## Live URL
 
@@ -28,7 +28,7 @@ admins manage listings, rentals, and users from role-based dashboards.
 | Language | JavaScript |
 | UI | React 19, Tailwind CSS 4, DaisyUI 5 |
 | Animation | Framer Motion |
-| Authentication | BetterAuth (MongoDB adapter) — next milestone |
+| Authentication | BetterAuth with the MongoDB adapter |
 | Database | MongoDB (driver) |
 | Payments | Stripe — next milestone |
 
@@ -44,6 +44,7 @@ admins manage listings, rentals, and users from role-based dashboards.
 | `framer-motion` | 15.0.1 | Page and section animations |
 | `better-auth` | 1.7.29 | Authentication and session management |
 | `mongodb` | 7.10.0 | MongoDB driver for the BetterAuth adapter and data access |
+| `sonner` | 2.0.8 | Toast notifications for auth and dashboard actions |
 
 ### Development dependencies
 
@@ -74,10 +75,32 @@ admins manage listings, rentals, and users from role-based dashboards.
   template. Env files are ignored by git.
 - Self-hosted Inter font via `next/font`.
 
+## What Is Included (Day 2)
+
+- **BetterAuth** configured with the **MongoDB adapter**, email/password login,
+  secure cookie sessions, and a `role` field on every user that defaults to
+  `customer`.
+- **Register page** (`/register`) with full name, email, profile photo URL, and
+  password. The password rules (one uppercase, one lowercase, at least 6
+  characters) are validated inline and shown as a live checklist.
+- **Login page** (`/login`) with email/password, a show/hide password toggle,
+  "keep me signed in", and a safe `?redirect=` target.
+- **Sonner toasts** for validation errors, failed logins, and successful
+  registration/login/logout.
+- **Session-aware navbar** that shows `Dashboard` and `Logout` when a user is
+  signed in, and `Login`/`Register` otherwise.
+- **Protected `/dashboard` route** using a `PrivateRoute` wrapper. It waits for
+  the session to load before redirecting, so a signed-in user is **not** sent to
+  the login page on refresh. Unauthenticated visitors are redirected to
+  `/login?redirect=/dashboard`.
+- **Dashboard placeholder** that greets the user, shows their photo, email,
+  role, and member-since date, and previews upcoming customer modules.
+- **Shared auth shell** with a red brand panel on desktop and a white form card.
+
 ## Planned Features
 
-- Email/password and Google authentication with BetterAuth and JWT, including
-  the Customer, Owner, and Admin roles.
+- Google authentication (the provider is already wired and activates when
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set).
 - Role-protected dashboards: customer rentals/favorites/profile, owner
   equipment/rentals/profile, and admin users/equipment/rentals/profile.
 - All Equipment page with server-side search, filters, sorting, and pagination.
@@ -92,7 +115,8 @@ admins manage listings, rentals, and users from role-based dashboards.
 
 - Node.js 20+ (tested with Node 26)
 - npm
-- A MongoDB database (local or MongoDB Atlas) when the auth/data layer is added
+- A MongoDB database (local or MongoDB Atlas). Authentication creates its
+  collections on first use.
 
 ### Installation
 
@@ -112,7 +136,7 @@ cp .env.example .env.local
 | --- | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | Yes | Public URL of the app (`http://localhost:3000` locally) |
 | `NEXT_PUBLIC_API_URL` | Yes | Base URL of the Express API server |
-| `MONGODB_URI` | Yes* | MongoDB connection string including the database name |
+| `MONGODB_URI` | Yes | MongoDB connection string including the database name |
 | `BETTER_AUTH_URL` | Yes | Base URL BetterAuth uses (`http://localhost:3000` locally) |
 | `BETTER_AUTH_SECRET` | Yes | Long random secret used to sign sessions |
 | `GOOGLE_CLIENT_ID` | No | Google OAuth client ID |
@@ -120,8 +144,6 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | No | Stripe publishable key |
 | `STRIPE_SECRET_KEY` | No | Stripe secret key (server-side only) |
 | `NEXT_PUBLIC_IMGBB_API_KEY` | No | imgbb API key for image uploads |
-
-\* Required once the authentication and database layers are wired up.
 
 Generate a BetterAuth secret with:
 
@@ -155,17 +177,26 @@ npm run lint
 ```text
 .
 ├── app/
-│   ├── layout.js            # Root layout: font, metadata, navbar, footer
+│   ├── layout.js            # Root layout: font, metadata, navbar, footer, toasts
 │   ├── page.js              # Home page
 │   ├── loading.js           # Global loading UI
 │   ├── not-found.js         # Custom 404 page
 │   ├── globals.css          # Tailwind + custom DaisyUI theme
+│   ├── api/auth/[...all]/route.js  # BetterAuth route handlers
+│   ├── dashboard/
+│   │   ├── layout.js        # PrivateRoute wrapper
+│   │   └── page.js          # Protected dashboard placeholder
 │   ├── equipment/page.js    # Placeholder route
 │   ├── about/page.js        # Placeholder route
 │   ├── contact/page.js      # Placeholder route
-│   ├── login/page.js        # Placeholder route
-│   └── register/page.js     # Placeholder route
+│   ├── login/page.js        # Login page
+│   └── register/page.js     # Registration page
 ├── components/
+│   ├── auth/
+│   │   ├── AuthShell.jsx
+│   │   ├── LoginForm.jsx
+│   │   ├── RegisterForm.jsx
+│   │   └── PrivateRoute.jsx
 │   ├── layout/
 │   │   ├── Navbar.jsx
 │   │   └── Footer.jsx
@@ -175,11 +206,32 @@ npm run lint
 │   ├── ui/
 │   │   └── Logo.jsx
 │   └── ComingSoon.jsx
+├── lib/
+│   ├── auth.js              # BetterAuth server config + MongoDB adapter
+│   ├── auth-client.js       # Client helpers and useSession hook
+│   ├── mongodb.js           # Cached MongoDB client
+│   └── validation.js        # Email/password/URL rules + safe redirect
 ├── .env.example
 ├── jsconfig.json
 ├── next.config.mjs
 └── package.json
 ```
+
+## Authentication Notes
+
+- The `user` collection stores `role`, which defaults to `customer` for every
+  new signup. Passwords are hashed by BetterAuth; only the hash is stored in the
+  `account` collection.
+- Role input is disabled on the client so users cannot choose their own role.
+  Owner/admin promotion will happen through an admin action in a later
+  milestone.
+- The password minimum is set to **6** characters to match the assignment,
+  alongside the required uppercase and lowercase letters.
+- `PrivateRoute` shows a loading state while `useSession()` is pending. This is
+  what keeps a logged-in user on `/dashboard` across a hard refresh instead of
+  bouncing them to `/login`.
+- Google sign-in is only registered when both Google environment variables are
+  present, so local development works without OAuth credentials.
 
 ## Theme
 
@@ -196,3 +248,6 @@ red `#DC2626` on a white base. Theme tokens live in `app/globals.css`:
 - `.env.local` is intentionally **not** committed. Only `.env.example` is.
 - Placeholder routes are stand-ins so the navbar and footer have no dead links;
   they will be replaced as each feature is implemented.
+- `/dashboard` is currently a client-guarded placeholder. When the API and
+  role dashboards land, the same route will fan out to customer, owner, and
+  admin views.
