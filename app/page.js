@@ -1,12 +1,31 @@
 import Link from "next/link";
 import Hero from "@/components/home/Hero";
 import Features from "@/components/home/Features";
+import FeaturedEquipment from "@/components/home/FeaturedEquipment";
+import Categories from "@/components/home/Categories";
+import HowItWorks from "@/components/home/HowItWorks";
+import TrustedOwners from "@/components/home/TrustedOwners";
+import Reviews from "@/components/home/Reviews";
+import { fetchFeaturedEquipment } from "@/lib/api";
 
-export default function HomePage() {
+export default async function HomePage() {
+  let featuredEquipment = [];
+
+  try {
+    featuredEquipment = await fetchFeaturedEquipment({ limit: 6 });
+  } catch {
+    featuredEquipment = [];
+  }
+
   return (
     <>
       <Hero />
+      <FeaturedEquipment items={featuredEquipment} />
       <Features />
+      <Categories />
+      <HowItWorks />
+      <TrustedOwners />
+      <Reviews />
 
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-primary px-6 py-12 text-primary-content sm:px-10 lg:px-14">

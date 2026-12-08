@@ -1,50 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
-const FEATURED_ITEMS = [
-  {
-    name: "Mini Excavator",
-    category: "Construction",
-    price: "$120",
-    tone: "bg-amber-100 text-amber-700",
-    icon: (
-      <>
-        <path d="M4 17h11v-4H6l-2 4Z" />
-        <path d="M9 13V8h5l3 5" />
-        <path d="M17 8l3-4 2 1.5-2 3.5" />
-        <circle cx="7" cy="19" r="2" />
-        <circle cx="13" cy="19" r="2" />
-      </>
-    ),
-  },
-  {
-    name: "DSLR Camera Kit",
-    category: "Photography",
-    price: "$45",
-    tone: "bg-sky-100 text-sky-700",
-    icon: (
-      <>
-        <path d="M4 7h4l2-2h5l2 2h3v12H4V7Z" />
-        <circle cx="12" cy="13" r="3.5" />
-      </>
-    ),
-  },
-  {
-    name: "Event Sound System",
-    category: "Event Equipment",
-    price: "$80",
-    tone: "bg-violet-100 text-violet-700",
-    icon: (
-      <>
-        <rect x="6" y="3" width="12" height="18" rx="2" />
-        <circle cx="12" cy="9" r="2.5" />
-        <circle cx="12" cy="16" r="2" />
-      </>
-    ),
-  },
-];
+const HERO_IMAGE =
+  "https://images.unsplash.com/photo-1580901368919-7738efb0f87e?auto=format&fit=crop&w=1400&q=85";
 
 export default function Hero() {
   return (
@@ -129,78 +90,66 @@ export default function Hero() {
           initial={{ opacity: 0, y: 32 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mx-auto w-full max-w-md lg:justify-self-end"
+          className="relative mx-auto w-full max-w-xl lg:justify-self-end"
         >
           <div
             aria-hidden="true"
             className="absolute -inset-6 rounded-[2.5rem] bg-primary/10 blur-2xl"
           />
 
-          <div className="relative rounded-3xl border border-base-300 bg-base-100 p-5 shadow-2xl shadow-primary/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                  Featured
-                </p>
-                <h2 className="mt-1 text-lg font-bold text-base-content">
-                  Gear near you
-                </h2>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-[11px] font-semibold text-success">
-                <span className="size-1.5 rounded-full bg-success" />
-                Available
-              </span>
-            </div>
+          <div className="relative overflow-hidden rounded-[2rem] border border-base-300 bg-base-100 shadow-2xl shadow-primary/15">
+            <div className="relative aspect-[4/5] sm:aspect-[5/5]">
+              <Image
+                src={HERO_IMAGE}
+                alt="Yellow excavator on a rocky construction site"
+                fill
+                priority
+                unoptimized
+                sizes="(max-width: 1024px) 90vw, 42vw"
+                className="object-cover"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10"
+              />
 
-            <ul className="mt-5 space-y-3">
-              {FEATURED_ITEMS.map((item) => (
-                <li
-                  key={item.name}
-                  className="flex items-center gap-3 rounded-2xl border border-base-300/70 bg-base-100 p-3 transition-colors hover:border-primary/30"
-                >
-                  <span
-                    className={`grid size-12 shrink-0 place-items-center rounded-xl ${item.tone}`}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="size-6"
-                    >
-                      {item.icon}
-                    </svg>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-base-content">
-                      {item.name}
-                    </span>
-                    <span className="block text-xs text-base-content/55">
-                      {item.category}
-                    </span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-sm font-bold text-base-content">
-                      {item.price}
-                    </span>
-                    <span className="block text-[10px] font-medium uppercase tracking-wide text-base-content/45">
+              <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-5">
+                <span className="rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-base-content shadow-sm backdrop-blur">
+                  Featured near you
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-success/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-success-content shadow-sm">
+                  <span className="size-1.5 rounded-full bg-white" />
+                  Available
+                </span>
+              </div>
+
+              <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-7">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">
+                  Project-ready equipment
+                </p>
+                <h2 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">
+                  From mixers to excavators.
+                </h2>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/75">
+                  Verified owners, clear daily rates, and flexible dates — all in
+                  one place.
+                </p>
+                <div className="mt-4 flex items-center gap-4 border-t border-white/20 pt-4">
+                  <p>
+                    <span className="block text-xl font-extrabold">$45+</span>
+                    <span className="block text-[10px] font-medium uppercase tracking-wide text-white/60">
                       per day
                     </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <Link
-              href="/equipment"
-              className="mt-4 flex items-center justify-center gap-1.5 rounded-xl bg-base-200 py-2.5 text-sm font-semibold text-base-content/75 transition-colors hover:bg-primary/10 hover:text-primary"
-            >
-              View all equipment
-              <span aria-hidden="true">→</span>
-            </Link>
+                  </p>
+                  <span className="h-8 w-px bg-white/20" aria-hidden="true" />
+                  <p className="text-xs font-medium leading-snug text-white/75">
+                    12 approved listings
+                    <br />
+                    across 6 categories
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
           <motion.div
@@ -225,6 +174,19 @@ export default function Hero() {
             <span className="text-xs font-semibold text-base-content">
               Every owner is verified
             </span>
+          </motion.div>
+
+          <motion.div
+            animate={{ y: [0, 6, 0] }}
+            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -right-3 top-20 rounded-2xl border border-base-300 bg-base-100 px-3.5 py-2.5 shadow-lg shadow-base-content/5 sm:-right-5"
+          >
+            <p className="text-lg font-extrabold leading-none text-base-content">
+              4.9<span className="text-xs text-base-content/45">/5</span>
+            </p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+              Renter rating
+            </p>
           </motion.div>
         </motion.div>
       </div>
