@@ -200,7 +200,7 @@ export default function EquipmentBrowser({ initialFilters = EMPTY_FILTERS }) {
             type="search"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search by equipment name or location…"
+            placeholder="Search name or location…"
             aria-label="Search equipment by name or location"
             className="h-12 w-full rounded-xl border border-base-300 bg-base-200/40 pl-10 pr-28 text-sm text-base-content outline-none transition placeholder:text-base-content/35 focus:border-primary focus:bg-base-100 focus:ring-2 focus:ring-primary/15"
           />
