@@ -5,9 +5,10 @@ their gear and customers browse, book, and rent it for a specific period. This
 repository is the **Next.js client** for the platform, built for
 **Assignment 9 — Category 003**.
 
-> **Status:** Day 2 — project setup, theme, layout shell, and email/password
-> authentication with a protected dashboard. Equipment flows, role dashboards,
-> and Stripe payments are planned in the next milestones.
+> **Status:** Day 3 — public home sections (featured equipment, categories,
+> reviews, and trust content) and the server-driven All Equipment catalogue.
+> Equipment details also have a protected route. Bookings, favorites, role
+> dashboards, and Stripe payments are planned in the next milestones.
 
 ## Live URL
 
@@ -97,13 +98,42 @@ admins manage listings, rentals, and users from role-based dashboards.
   role, and member-since date, and previews upcoming customer modules.
 - **Shared auth shell** with a red brand panel on desktop and a white form card.
 
+## What Is Included (Day 3)
+
+- **Home banner** upgraded with a high-quality excavator photo, headline,
+  description, and floating trust/rating cards.
+- **Featured Equipment** section that loads exactly six approved items from the
+  API's `/equipment/featured` endpoint and renders them with the shared
+  equipment card.
+- **Categories** section with all six catalogue categories, cover images, and
+  links that pre-apply the category filter on the All Equipment page.
+- **Customer Reviews** section with a 4.9 average badge and four review cards
+  (name, rating, comment, location).
+- **How It Works** and **Trusted Equipment Owners** sections, all animated with
+  Framer Motion.
+- **All Equipment page** (`/equipment`) with a responsive three-column card grid
+  and server-side search, filters, and sorting:
+  - search by equipment name or location
+  - category, rental type, price range, and availability filters
+  - recently added, price low-to-high, and price high-to-low sorting
+  - readable URL state so filters can be pre-applied from links
+  - loading skeletons, empty state, inline validation, and retry-on-error
+- **Equipment card** shows the image, name, category, location, rental type,
+  condition, price, available quantity, and an availability badge.
+- **View Details auth gate**: signed-in customers go to the equipment details
+  page; signed-out visitors are sent to
+  `/login?redirect=/equipment/<id>` and returned there after login.
+- **Equipment details route** (`/equipment/[id]`) protected by `PrivateRoute`,
+  showing the image, description, condition, brand, model, quantity, rental
+  terms, owner, and price from the public API.
+
 ## Planned Features
 
 - Google authentication (the provider is already wired and activates when
   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set).
 - Role-protected dashboards: customer rentals/favorites/profile, owner
   equipment/rentals/profile, and admin users/equipment/rentals/profile.
-- All Equipment page with server-side search, filters, sorting, and pagination.
+- Pagination on the All Equipment catalogue.
 - Equipment details with favorites, booking modal, availability checks, and
   Stripe checkout with payment records.
 - Dashboard analytics, automated booking status updates, and email
@@ -186,7 +216,8 @@ npm run lint
 │   ├── dashboard/
 │   │   ├── layout.js        # PrivateRoute wrapper
 │   │   └── page.js          # Protected dashboard placeholder
-│   ├── equipment/page.js    # Placeholder route
+│   ├── equipment/page.js    # All Equipment catalogue
+│   ├── equipment/[id]/page.js  # Protected equipment details
 │   ├── about/page.js        # Placeholder route
 │   ├── contact/page.js      # Placeholder route
 │   ├── login/page.js        # Login page
@@ -197,16 +228,26 @@ npm run lint
 │   │   ├── LoginForm.jsx
 │   │   ├── RegisterForm.jsx
 │   │   └── PrivateRoute.jsx
+│   ├── equipment/
+│   │   ├── EquipmentBrowser.jsx  # Server-driven search/filter/sort UI
+│   │   └── EquipmentCard.jsx
 │   ├── layout/
 │   │   ├── Navbar.jsx
 │   │   └── Footer.jsx
 │   ├── home/
 │   │   ├── Hero.jsx
-│   │   └── Features.jsx
+│   │   ├── FeaturedEquipment.jsx
+│   │   ├── Categories.jsx
+│   │   ├── Features.jsx
+│   │   ├── HowItWorks.jsx
+│   │   ├── TrustedOwners.jsx
+│   │   └── Reviews.jsx
 │   ├── ui/
 │   │   └── Logo.jsx
 │   └── ComingSoon.jsx
 ├── lib/
+│   ├── api.js               # API base URL, equipment queries, fetch helpers
+│   ├── equipment.js         # Categories, sort options, price/type formatting
 │   ├── auth.js              # BetterAuth server config + MongoDB adapter
 │   ├── auth-client.js       # Client helpers and useSession hook
 │   ├── mongodb.js           # Cached MongoDB client
@@ -233,6 +274,20 @@ npm run lint
 - Google sign-in is only registered when both Google environment variables are
   present, so local development works without OAuth credentials.
 
+## Equipment API Notes
+
+- The client only builds the query string; searching, filtering, and sorting all
+  happen in the Express API (`GET /equipment`). Supported parameters are
+  `search`, `category`, `rentalType`, `minPrice`, `maxPrice`, `availability`,
+  and `sort` (`recent`, `price_asc`, `price_desc`).
+- `GET /equipment/featured` returns the six most recently approved items and is
+  used by the home page.
+- `GET /equipment/:id` supplies the details page. The route is protected on the
+  client with `PrivateRoute`, and the card's **View details** button sends
+  signed-out visitors to login with a `redirect` back to that item.
+- Equipment images come from the API listings, so no local image files are
+  needed for the catalogue. Category and hero imagery are hosted on Unsplash.
+
 ## Theme
 
 The site uses a single custom DaisyUI theme (`rentgear`) built around the brand
@@ -246,8 +301,8 @@ red `#DC2626` on a white base. Theme tokens live in `app/globals.css`:
 ## Notes
 
 - `.env.local` is intentionally **not** committed. Only `.env.example` is.
-- Placeholder routes are stand-ins so the navbar and footer have no dead links;
-  they will be replaced as each feature is implemented.
+- About and Contact remain placeholder routes so the navbar and footer have no
+  dead links; they will be replaced as each feature is implemented.
 - `/dashboard` is currently a client-guarded placeholder. When the API and
   role dashboards land, the same route will fan out to customer, owner, and
   admin views.
