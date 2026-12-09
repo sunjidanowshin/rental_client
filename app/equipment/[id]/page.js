@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrivateRoute from "@/components/auth/PrivateRoute";
+import EquipmentActions from "@/components/equipment/EquipmentActions";
 import { fetchEquipmentById } from "@/lib/api";
 import { formatPrice, formatRentalType } from "@/lib/equipment";
 
@@ -186,17 +187,18 @@ export default async function EquipmentDetailsPage({ params }) {
                   <p className="truncate text-sm font-bold text-base-content">
                     {item.owner?.name || "Verified owner"}
                   </p>
+                  {item.owner?.email ? (
+                    <p className="truncate text-xs text-base-content/50">
+                      {item.owner.email}
+                    </p>
+                  ) : null}
                 </div>
                 <span className="ml-auto rounded-full bg-success/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-success">
                   Verified
                 </span>
               </div>
 
-              <div className="mt-6 rounded-2xl bg-primary/5 p-4 text-sm leading-relaxed text-base-content/65">
-                Booking, favorites, and secure checkout are being connected in
-                the next milestone. The equipment details above are live from the
-                rental API.
-              </div>
+              <EquipmentActions item={item} />
 
               <Link
                 href="/equipment"

@@ -1,0 +1,433 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { authedFetch } from "@/lib/authed-api";
+import {
+  calculateBookingTotal,
+  calculateRentalDays,
+  calculateRentalUnits,
+  formatDate,
+  formatMoney,
+  getUnitLabel,
+  todayInputValue,
+  validateBooking,
+} from "@/lib/booking";
+import { formatPrice, formatRentalType } from "@/lib/equipment";
+
+const EMPTY_FORM = {
+  rentalStartDate: "",
+  rentalEndDate: "",
+  requiredQuantity: "1",
+  contactNumber: "",
+  deliveryAddress: "",
+  additionalNotes: "",
+};
+
+const INPUT_CLASSES =
+  "h-11 w-full rounded-xl border border-base-300 bg-base-100 px-3 text-sm text-base-content outline-none transition placeholder:text-base-content/35 focus:border-primary focus:ring-2 focus:ring-primary/15";
+
+function CalendarIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 11h18" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className="size-5"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+function Field({ id, label, error, hint, children }) {
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-base-content/50"
+      >
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p className="mt-1 text-xs font-medium text-error">{error}</p>
+      ) : hint ? (
+        <p className="mt-1 text-xs text-base-content/45">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export default function BookingModal({ item }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const availableQuantity = Number(item.availableQuantity) || 0;
+  const rentalUnitWord =
+    item.rentalType === "daily"
+      ? "day"
+      : item.rentalType === "weekly"
+        ? "week"
+        : "month";
+  const rentalDays = calculateRentalDays(
+    form.rentalStartDate,
+    form.rentalEndDate,
+  );
+  const quantity = Number(form.requiredQuantity) || 0;
+  const units = calculateRentalUnits(rentalDays, item.rentalType);
+  const total = calculateBookingTotal({
+    rentalPrice: item.rentalPrice,
+    rentalType: item.rentalType,
+    rentalDays,
+    quantity,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  function updateField(field, value) {
+    setForm((previous) => ({ ...previous, [field]: value }));
+    setErrors((previous) => {
+      if (!previous[field]) return previous;
+
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function closeModal() {
+    if (submitting) return;
+    setOpen(false);
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (submitting) return;
+
+    const nextErrors = validateBooking(form, { availableQuantity });
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const booking = await authedFetch("/bookings", {
+        method: "POST",
+        body: {
+          equipmentId: item.id,
+          rentalStartDate: form.rentalStartDate,
+          rentalEndDate: form.rentalEndDate,
+          requiredQuantity: Number(form.requiredQuantity),
+          contactNumber: form.contactNumber.trim(),
+          deliveryAddress: form.deliveryAddress.trim(),
+          additionalNotes: form.additionalNotes.trim(),
+        },
+      });
+
+      toast.success("Booking request sent", {
+        description: `${item.name} • ${formatDate(form.rentalStartDate)} – ${formatDate(
+          form.rentalEndDate,
+        )} • ${formatMoney(booking?.totalAmount ?? total)}`,
+      });
+
+      setForm(EMPTY_FORM);
+      setErrors({});
+      setOpen(false);
+    } catch (error) {
+      toast.error("Could not create the booking", {
+        description: error.message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={!item.isAvailable}
+        className="btn btn-primary w-full font-semibold shadow-sm shadow-primary/20 disabled:bg-base-300 disabled:text-base-content/40"
+      >
+        <CalendarIcon />
+        {item.isAvailable ? "Book now" : "Currently unavailable"}
+      </button>
+
+      {open ? (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex min-h-full items-start justify-center p-4 sm:items-center sm:p-6">
+            <button
+              type="button"
+              aria-label="Close booking dialog"
+              onClick={closeModal}
+              className="fixed inset-0 bg-base-content/50 backdrop-blur-sm"
+            />
+
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="booking-modal-title"
+              className="relative z-10 my-4 w-full max-w-2xl rounded-3xl border border-base-300 bg-base-100 shadow-2xl shadow-base-content/20"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-base-300 p-5 sm:p-6">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+                    Reserve equipment
+                  </p>
+                  <h2
+                    id="booking-modal-title"
+                    className="mt-1.5 text-xl font-extrabold tracking-tight text-base-content sm:text-2xl"
+                  >
+                    {item.name}
+                  </h2>
+                  <p className="mt-1 text-sm text-base-content/55">
+                    {formatPrice(item.rentalPrice)} /{" "}
+                    {formatRentalType(item.rentalType).toLowerCase()} •{" "}
+                    {availableQuantity} available
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  aria-label="Close"
+                  className="btn btn-ghost btn-sm btn-square shrink-0 text-base-content/50 hover:bg-base-200 hover:text-base-content"
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} noValidate>
+                <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                  <Field
+                    id="rental-start-date"
+                    label="Rental start date"
+                    error={errors.rentalStartDate}
+                  >
+                    <input
+                      id="rental-start-date"
+                      type="date"
+                      value={form.rentalStartDate}
+                      min={todayInputValue()}
+                      onChange={(event) =>
+                        updateField("rentalStartDate", event.target.value)
+                      }
+                      className={INPUT_CLASSES}
+                      required
+                    />
+                  </Field>
+
+                  <Field
+                    id="rental-end-date"
+                    label="Rental end date"
+                    error={errors.rentalEndDate}
+                  >
+                    <input
+                      id="rental-end-date"
+                      type="date"
+                      value={form.rentalEndDate}
+                      min={form.rentalStartDate || todayInputValue()}
+                      onChange={(event) =>
+                        updateField("rentalEndDate", event.target.value)
+                      }
+                      className={INPUT_CLASSES}
+                      required
+                    />
+                  </Field>
+
+                  <Field
+                    id="required-quantity"
+                    label="Quantity"
+                    error={errors.requiredQuantity}
+                    hint={`Up to ${availableQuantity} unit${
+                      availableQuantity === 1 ? "" : "s"
+                    } per booking.`}
+                  >
+                    <input
+                      id="required-quantity"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max={availableQuantity}
+                      step="1"
+                      value={form.requiredQuantity}
+                      onChange={(event) =>
+                        updateField("requiredQuantity", event.target.value)
+                      }
+                      className={INPUT_CLASSES}
+                      required
+                    />
+                  </Field>
+
+                  <Field
+                    id="contact-number"
+                    label="Contact number"
+                    error={errors.contactNumber}
+                  >
+                    <input
+                      id="contact-number"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      maxLength={30}
+                      value={form.contactNumber}
+                      onChange={(event) =>
+                        updateField("contactNumber", event.target.value)
+                      }
+                      placeholder="(512) 555-0142"
+                      className={INPUT_CLASSES}
+                      required
+                    />
+                  </Field>
+
+                  <div className="sm:col-span-2">
+                    <Field
+                      id="delivery-address"
+                      label="Delivery address"
+                      error={errors.deliveryAddress}
+                    >
+                      <textarea
+                        id="delivery-address"
+                        rows={2}
+                        autoComplete="street-address"
+                        maxLength={500}
+                        value={form.deliveryAddress}
+                        onChange={(event) =>
+                          updateField("deliveryAddress", event.target.value)
+                        }
+                        placeholder="Street, city, state, ZIP code"
+                        className={`${INPUT_CLASSES} h-auto resize-y py-2.5`}
+                        required
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <Field
+                      id="additional-notes"
+                      label="Additional notes (optional)"
+                      error={errors.additionalNotes}
+                      hint={`${form.additionalNotes.length}/1000 characters`}
+                    >
+                      <textarea
+                        id="additional-notes"
+                        rows={3}
+                        maxLength={1000}
+                        value={form.additionalNotes}
+                        onChange={(event) =>
+                          updateField("additionalNotes", event.target.value)
+                        }
+                        placeholder="Delivery instructions, site details, or anything the owner should know."
+                        className={`${INPUT_CLASSES} h-auto resize-y py-2.5`}
+                      />
+                    </Field>
+                  </div>
+                </div>
+
+                <div className="mx-5 mb-5 rounded-2xl border border-base-300 bg-base-200/60 p-4 sm:mx-6 sm:mb-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-base-content/45">
+                        Estimated total
+                      </p>
+                      <p className="mt-1 text-2xl font-extrabold tracking-tight text-base-content">
+                        {total > 0 ? formatMoney(total) : "—"}
+                      </p>
+                    </div>
+                    <p className="max-w-[16rem] text-xs leading-relaxed text-base-content/50 sm:text-right">
+                      {rentalDays > 0 && quantity > 0
+                        ? `${rentalDays} rental day${
+                            rentalDays === 1 ? "" : "s"
+                          } • ${getUnitLabel(
+                            item.rentalType,
+                            units,
+                          )} • ${quantity} unit${
+                            quantity === 1 ? "" : "s"
+                          }`
+                        : "Select your dates and quantity to see the total."}
+                    </p>
+                  </div>
+                  <p className="mt-3 border-t border-base-300 pt-3 text-xs text-base-content/45">
+                    Rent is charged per started {rentalUnitWord}. The API
+                    confirms the final total when the booking is created.
+                  </p>
+                </div>
+
+                <div className="flex flex-col-reverse gap-3 border-t border-base-300 p-5 sm:flex-row sm:justify-end sm:p-6">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    disabled={submitting}
+                    className="btn btn-outline border-base-300 font-semibold text-base-content/70 hover:border-base-content/30 hover:bg-base-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    aria-busy={submitting}
+                    className="btn btn-primary font-semibold shadow-sm shadow-primary/20"
+                  >
+                    {submitting ? (
+                      <>
+                        <span className="loading loading-spinner loading-xs" />
+                        Sending request…
+                      </>
+                    ) : (
+                      "Confirm booking"
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
