@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import FavoritesSection from "@/components/dashboard/FavoritesSection";
 import { useSession } from "@/lib/auth-client";
 
 const ROLE_STYLES = {
@@ -14,10 +15,6 @@ const UPCOMING_MODULES = [
   {
     title: "My Rentals",
     description: "Track active and past bookings, payment status, and rental dates.",
-  },
-  {
-    title: "Favorites",
-    description: "Keep a shortlist of gear you want to rent next time.",
   },
   {
     title: "Profile",
@@ -126,6 +123,8 @@ export default function DashboardPage() {
         </article>
 
         <div className="space-y-6">
+          {role === "customer" ? <FavoritesSection /> : null}
+
           <article className="rounded-3xl border border-base-300 bg-base-100 p-6 shadow-sm shadow-base-content/5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
