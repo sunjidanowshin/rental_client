@@ -5,10 +5,9 @@ their gear and customers browse, book, and rent it for a specific period. This
 repository is the **Next.js client** for the platform, built for
 **Assignment 9 — Category 003**.
 
-> **Status:** Day 3 — public home sections (featured equipment, categories,
-> reviews, and trust content) and the server-driven All Equipment catalogue.
-> Equipment details also have a protected route. Bookings, favorites, role
-> dashboards, and Stripe payments are planned in the next milestones.
+> **Status:** Day 4 — equipment details with favorites, booking requests, and a
+> JWT-backed authenticated API client. Role dashboards, rental history, and
+> Stripe payments are planned next.
 
 ## Live URL
 
@@ -29,7 +28,7 @@ admins manage listings, rentals, and users from role-based dashboards.
 | Language | JavaScript |
 | UI | React 19, Tailwind CSS 4, DaisyUI 5 |
 | Animation | Framer Motion |
-| Authentication | BetterAuth with the MongoDB adapter |
+| Authentication | BetterAuth with the MongoDB adapter and JWT plugin |
 | Database | MongoDB (driver) |
 | Payments | Stripe — next milestone |
 
@@ -127,15 +126,40 @@ admins manage listings, rentals, and users from role-based dashboards.
   showing the image, description, condition, brand, model, quantity, rental
   terms, owner, and price from the public API.
 
+## What Is Included (Day 4)
+
+- **Equipment details page** (`/equipment/[id]`) protected by `PrivateRoute`,
+  with the image, description, category, price, rental type, location,
+  available quantity, condition, brand, model, rental terms, and owner details
+  (name, email, verified badge).
+- **Add to favorites / Remove from favorites** button that checks the customer's
+  saved items on load and calls `POST /favorites` or
+  `DELETE /favorites/:equipmentId`.
+- **Saved equipment on the customer dashboard** with a compact card list, a
+  remove action, an empty state, and a link back to the catalogue.
+- **Booking modal** opened from **Book now** with:
+  - rental start date and end date
+  - required quantity limited to the available stock
+  - contact number, delivery address, and optional notes
+  - a live estimated total calculated from rental days, rental units, price,
+    and quantity using the same rules as the API
+  - client-side validation, a submitting state, and success/error toasts
+- **Booking creation** through `POST /bookings` with the signed-in customer's
+  JWT. The API recalculates the final total and checks overlapping bookings.
+- **Authenticated API client** (`lib/authed-api.js`) that requests a BetterAuth
+  JWT and sends it as a Bearer token on every protected request.
+- Responsive layouts for the details page, action buttons, modal, and dashboard
+  favorite cards.
+
 ## Planned Features
 
 - Google authentication (the provider is already wired and activates when
   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set).
-- Role-protected dashboards: customer rentals/favorites/profile, owner
+- Role-protected dashboards: customer rentals/profile, owner
   equipment/rentals/profile, and admin users/equipment/rentals/profile.
+- Customer booking history with status and payment information.
 - Pagination on the All Equipment catalogue.
-- Equipment details with favorites, booking modal, availability checks, and
-  Stripe checkout with payment records.
+- Stripe checkout with payment records and booking status updates.
 - Dashboard analytics, automated booking status updates, and email
   notifications.
 
@@ -187,7 +211,11 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). The API server must also be
+running at the URL in `NEXT_PUBLIC_API_URL` (by default
+`http://localhost:5000`). Its `BETTER_AUTH_URL` must match this client's URL so
+that authenticated favorites and booking requests can verify the BetterAuth
+JWKS.
 
 ### Production build
 
@@ -215,7 +243,7 @@ npm run lint
 │   ├── api/auth/[...all]/route.js  # BetterAuth route handlers
 │   ├── dashboard/
 │   │   ├── layout.js        # PrivateRoute wrapper
-│   │   └── page.js          # Protected dashboard placeholder
+│   │   └── page.js          # Protected dashboard with saved favorites
 │   ├── equipment/page.js    # All Equipment catalogue
 │   ├── equipment/[id]/page.js  # Protected equipment details
 │   ├── about/page.js        # Placeholder route
@@ -230,7 +258,12 @@ npm run lint
 │   │   └── PrivateRoute.jsx
 │   ├── equipment/
 │   │   ├── EquipmentBrowser.jsx  # Server-driven search/filter/sort UI
-│   │   └── EquipmentCard.jsx
+│   │   ├── EquipmentCard.jsx
+│   │   ├── EquipmentActions.jsx  # Favorite toggle + booking entry point
+│   │   ├── FavoriteButton.jsx
+│   │   └── BookingModal.jsx      # Dates, quantity, total, POST /bookings
+│   ├── dashboard/
+│   │   └── FavoritesSection.jsx  # Saved equipment list for customers
 │   ├── layout/
 │   │   ├── Navbar.jsx
 │   │   └── Footer.jsx
@@ -247,6 +280,9 @@ npm run lint
 │   └── ComingSoon.jsx
 ├── lib/
 │   ├── api.js               # API base URL, equipment queries, fetch helpers
+│   ├── authed-api.js        # BetterAuth JWT + Bearer-token fetch helper
+│   ├── booking.js           # Rental-day/unit/total calculations + validation
+│   ├── favorites.js         # Favorites API helpers
 │   ├── equipment.js         # Categories, sort options, price/type formatting
 │   ├── auth.js              # BetterAuth server config + MongoDB adapter
 │   ├── auth-client.js       # Client helpers and useSession hook
@@ -271,6 +307,11 @@ npm run lint
 - `PrivateRoute` shows a loading state while `useSession()` is pending. This is
   what keeps a logged-in user on `/dashboard` across a hard refresh instead of
   bouncing them to `/login`.
+- Protected API calls use BetterAuth's JWT plugin. The browser requests
+  `/api/auth/token` with the session cookie, then sends
+  `Authorization: Bearer <token>` to the Express API. The API verifies the token
+  against BetterAuth's JWKS endpoint, so the two servers only need matching
+  `BETTER_AUTH_URL` values.
 - Google sign-in is only registered when both Google environment variables are
   present, so local development works without OAuth credentials.
 
@@ -287,6 +328,14 @@ npm run lint
   signed-out visitors to login with a `redirect` back to that item.
 - Equipment images come from the API listings, so no local image files are
   needed for the catalogue. Category and hero imagery are hosted on Unsplash.
+- `GET /favorites` lists the signed-in customer's saved equipment.
+  `POST /favorites` with `{ "equipmentId": "..." }` adds one, and
+  `DELETE /favorites/:equipmentId` removes it.
+- `POST /bookings` accepts `equipmentId`, `rentalStartDate`, `rentalEndDate`,
+  `requiredQuantity`, `contactNumber`, `deliveryAddress`, and
+  `additionalNotes`. The API checks availability for overlapping dates,
+  recalculates the total, and creates a `pending` booking. Both favorites and
+  bookings require a customer-role Bearer token.
 
 ## Theme
 
@@ -303,6 +352,5 @@ red `#DC2626` on a white base. Theme tokens live in `app/globals.css`:
 - `.env.local` is intentionally **not** committed. Only `.env.example` is.
 - About and Contact remain placeholder routes so the navbar and footer have no
   dead links; they will be replaced as each feature is implemented.
-- `/dashboard` is currently a client-guarded placeholder. When the API and
-  role dashboards land, the same route will fan out to customer, owner, and
-  admin views.
+- `/dashboard` is a client-guarded page showing the signed-in profile and saved
+  favorites. Rental history and owner/admin views will be added next.
