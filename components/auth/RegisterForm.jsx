@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { signUp, useSession } from "@/lib/auth-client";
 import {
   PASSWORD_RULES,
@@ -120,6 +121,19 @@ export default function RegisterForm() {
 
   return (
     <div>
+      <GoogleAuthButton
+        callbackURL="/dashboard"
+        label="Sign up with Google"
+      />
+
+      <div className="my-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-base-300" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-base-content/40">
+          or continue with email
+        </span>
+        <span className="h-px flex-1 bg-base-300" />
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <div>
           <label

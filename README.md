@@ -280,7 +280,7 @@ cp .env.example .env.local
 | `BETTER_AUTH_SECRET` | Yes | Long random secret used to sign sessions and encrypt JWKS keys; use the same value everywhere that shares a database |
 | `BETTER_AUTH_ALLOWED_HOSTS` | No | Extra comma-separated hostnames accepted by BetterAuth; Vercel hosts are detected automatically |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | No | Extra comma-separated browser origins trusted for auth requests |
-| `GOOGLE_CLIENT_ID` | No | Google OAuth client ID |
+| `GOOGLE_CLIENT_ID` | No | Google OAuth client ID; enables the Google button on login and register |
 | `GOOGLE_CLIENT_SECRET` | No | Google OAuth client secret |
 | `NEXT_PUBLIC_IMGBB_API_KEY` | For uploads | Public imgbb key used by the Add Equipment and Profile image uploaders |
 
@@ -292,6 +292,22 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 Stripe keys are **not** stored in the client. `STRIPE_SECRET_KEY` belongs only
 in the Express server environment.
+
+### Google OAuth setup
+
+Google sign-in is enabled when both Google variables are present. Create a
+**Web application** OAuth 2.0 Client ID in Google Cloud Console and add:
+
+- Authorized JavaScript origins:
+  - `http://localhost:3000`
+  - `https://rental-client-pearl.vercel.app`
+- Authorized redirect URIs:
+  - `http://localhost:3000/api/auth/callback/google`
+  - `https://rental-client-pearl.vercel.app/api/auth/callback/google`
+
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` and in the
+client Vercel project, then redeploy the client. The callback path follows
+BetterAuth's default: `<BETTER_AUTH_URL>/api/auth/callback/google`.
 
 ### Run locally
 
@@ -343,7 +359,10 @@ npm run lint
   covers a BetterAuth key rotation or a cold server with an old JWKS cache.
 - The Express API independently verifies the Bearer token and role, so hiding a
   button is never the only protection.
-- Google sign-in activates only when both Google environment variables exist.
+- The login and register pages include a Google button that calls
+  `signIn.social({ provider: "google" })`. Google sign-in uses the same
+  BetterAuth session and JWT flow as email login, and it activates only when
+  both Google environment variables exist.
 
 ## Deployment Notes
 
@@ -359,6 +378,8 @@ database. Only the values below differ between environments.
 | `BETTER_AUTH_SECRET` | One stable 64-character secret | — | The same secret |
 | `BETTER_AUTH_JWKS_URL` | — | `https://rental-client-pearl.vercel.app/api/auth/jwks` | `http://localhost:3000/api/auth/jwks` |
 | `CLIENT_URL` | — | `https://rental-client-pearl.vercel.app` | `http://localhost:3000` |
+| `GOOGLE_CLIENT_ID` | Your Google OAuth client ID | — | Your Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Same as local | — | Your Google OAuth client secret |
 | `NEXT_PUBLIC_IMGBB_API_KEY` | Your public imgbb key | — | Your public imgbb key |
 | `STRIPE_SECRET_KEY` | — | Your Stripe secret key | Your Stripe test secret key |
 | `STRIPE_CURRENCY` | — | `usd` (or your currency) | `usd` |

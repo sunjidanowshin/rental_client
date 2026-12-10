@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { signIn, useSession } from "@/lib/auth-client";
 import { isValidEmail } from "@/lib/validation";
 
@@ -71,6 +72,16 @@ export default function LoginForm({ redirectTo = "/dashboard" }) {
 
   return (
     <div>
+      <GoogleAuthButton callbackURL={redirectTo} />
+
+      <div className="my-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-base-300" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-base-content/40">
+          or continue with email
+        </span>
+        <span className="h-px flex-1 bg-base-300" />
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <div>
           <label
