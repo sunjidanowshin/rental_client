@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { authedFetch } from "@/lib/authed-api";
 import {
   calculateBookingTotal,
   calculateRentalDays,
@@ -13,6 +12,7 @@ import {
   todayInputValue,
   validateBooking,
 } from "@/lib/booking";
+import { createCheckout } from "@/lib/bookings";
 import { formatPrice, formatRentalType } from "@/lib/equipment";
 
 const EMPTY_FORM = {
@@ -156,34 +156,36 @@ export default function BookingModal({ item }) {
     setSubmitting(true);
 
     try {
-      const booking = await authedFetch("/bookings", {
-        method: "POST",
-        body: {
-          equipmentId: item.id,
-          rentalStartDate: form.rentalStartDate,
-          rentalEndDate: form.rentalEndDate,
-          requiredQuantity: Number(form.requiredQuantity),
-          contactNumber: form.contactNumber.trim(),
-          deliveryAddress: form.deliveryAddress.trim(),
-          additionalNotes: form.additionalNotes.trim(),
-        },
+      const checkout = await createCheckout({
+        equipmentId: item.id,
+        rentalStartDate: form.rentalStartDate,
+        rentalEndDate: form.rentalEndDate,
+        requiredQuantity: Number(form.requiredQuantity),
+        contactNumber: form.contactNumber.trim(),
+        deliveryAddress: form.deliveryAddress.trim(),
+        additionalNotes: form.additionalNotes.trim(),
       });
 
-      toast.success("Booking request sent", {
+      const checkoutUrl = checkout?.url || checkout?.checkoutUrl;
+
+      if (!checkoutUrl) {
+        throw new Error("Stripe did not return a checkout URL. Please try again.");
+      }
+
+      toast.success("Redirecting to secure checkout", {
         description: `${item.name} • ${formatDate(form.rentalStartDate)} – ${formatDate(
           form.rentalEndDate,
-        )} • ${formatMoney(booking?.totalAmount ?? total)}`,
+        )} • ${formatMoney(checkout?.booking?.totalAmount ?? total)}`,
       });
 
-      setForm(EMPTY_FORM);
-      setErrors({});
-      setOpen(false);
+      // The Stripe Checkout session is created on the server; the browser only
+      // follows the hosted URL and never sees a Stripe secret key.
+      window.location.assign(checkoutUrl);
     } catch (error) {
-      toast.error("Could not create the booking", {
+      setSubmitting(false);
+      toast.error("Could not start the payment", {
         description: error.message,
       });
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -416,10 +418,10 @@ export default function BookingModal({ item }) {
                     {submitting ? (
                       <>
                         <span className="loading loading-spinner loading-xs" />
-                        Sending request…
+                        Opening checkout…
                       </>
                     ) : (
-                      "Confirm booking"
+                      "Continue to payment"
                     )}
                   </button>
                 </div>
