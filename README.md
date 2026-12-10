@@ -273,10 +273,13 @@ cp .env.example .env.local
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Yes | Base URL of the Express API |
+| `NEXT_PUBLIC_API_URL` | Yes | Base URL of the Express API (`http://localhost:5000` locally, `https://rental-server-tan.vercel.app` live) |
 | `MONGODB_URI` | Yes | MongoDB connection string; must point to the same database as the API (`rental_db`) |
-| `BETTER_AUTH_URL` | Yes | Public URL of this client (`http://localhost:3000` locally) |
-| `BETTER_AUTH_SECRET` | Yes | Long random secret used to sign sessions |
+| `MONGODB_DB` | Yes | Explicit database name; use `rental_db` on both local and Vercel |
+| `BETTER_AUTH_URL` | Yes | Public origin of this client (`http://localhost:3000` locally, `https://rental-client-pearl.vercel.app` live) |
+| `BETTER_AUTH_SECRET` | Yes | Long random secret used to sign sessions and encrypt JWKS keys; use the same value everywhere that shares a database |
+| `BETTER_AUTH_ALLOWED_HOSTS` | No | Extra comma-separated hostnames accepted by BetterAuth; Vercel hosts are detected automatically |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | No | Extra comma-separated browser origins trusted for auth requests |
 | `GOOGLE_CLIENT_ID` | No | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | No | Google OAuth client secret |
 | `NEXT_PUBLIC_IMGBB_API_KEY` | For uploads | Public imgbb key used by the Add Equipment and Profile image uploaders |
@@ -324,23 +327,77 @@ npm run lint
   when the current role does not match the route. Customers cannot open owner or
   admin routes, owners cannot open admin routes, and admins cannot open
   customer-only favorites or owner-only Add Equipment.
+- The client uses a dynamic BetterAuth `baseURL`. `localhost:3000`, the Vercel
+  production host, and the current Vercel deployment host are accepted, so the
+  same code works locally and live without hardcoding a domain. `BETTER_AUTH_URL`
+  remains the canonical fallback and must exactly match the API's value.
+- BetterAuth issues JWTs with `iss` and `aud` equal to the resolved client
+  origin. The Express server verifies both against its `BETTER_AUTH_URL` and
+  fetches keys from `<BETTER_AUTH_URL>/api/auth/jwks`. If those values differ,
+  every protected request fails with `Invalid or expired token`.
+- `lib/mongodb.js` caches one `MongoClient` and one connection promise on
+  `globalThis`. It also selects `MONGODB_DB` (default `rental_db`) explicitly so
+  a URI without a database name cannot silently fall back to the `test`
+  database.
+- `authedFetch` retries once with a fresh JWT if the API returns `401`, which
+  covers a BetterAuth key rotation or a cold server with an old JWKS cache.
 - The Express API independently verifies the Bearer token and role, so hiding a
   button is never the only protection.
 - Google sign-in activates only when both Google environment variables exist.
 
 ## Deployment Notes
 
-1. Deploy the Express API first and note its URL.
-2. Set `NEXT_PUBLIC_API_URL` to that URL in **Vercel → Project Settings →
-   Environment Variables**.
-3. Set `MONGODB_URI`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, and
-   `NEXT_PUBLIC_IMGBB_API_KEY`.
-4. On the server, set the matching `BETTER_AUTH_URL`, `CLIENT_URL` (the client
-   deployment URL), `MONGODB_URI`, and `STRIPE_SECRET_KEY`.
-5. Ensure the client and server use the **same MongoDB database name**. The
-   templates use `rental_db` on both sides.
-6. Add the deployed client URL to the Google OAuth authorized origins if Google
+The two Vercel projects and local development must agree on the auth origin and
+database. Only the values below differ between environments.
+
+| Variable | Client Vercel project | Server Vercel project | Local |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | `https://rental-server-tan.vercel.app` | — | `http://localhost:5000` |
+| `MONGODB_URI` | Same Atlas URI as the server, ending in `/rental_db` | Same Atlas URI, ending in `/rental_db` | Local MongoDB or the same Atlas URI |
+| `MONGODB_DB` | `rental_db` | — (the URI selects the database) | `rental_db` |
+| `BETTER_AUTH_URL` | `https://rental-client-pearl.vercel.app` | `https://rental-client-pearl.vercel.app` | `http://localhost:3000` |
+| `BETTER_AUTH_SECRET` | One stable 64-character secret | — | The same secret |
+| `BETTER_AUTH_JWKS_URL` | — | `https://rental-client-pearl.vercel.app/api/auth/jwks` | `http://localhost:3000/api/auth/jwks` |
+| `CLIENT_URL` | — | `https://rental-client-pearl.vercel.app` | `http://localhost:3000` |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | Your public imgbb key | — | Your public imgbb key |
+| `STRIPE_SECRET_KEY` | — | Your Stripe secret key | Your Stripe test secret key |
+| `STRIPE_CURRENCY` | — | `usd` (or your currency) | `usd` |
+
+Rules that prevent the two auth failures:
+
+1. **`BETTER_AUTH_URL` must be identical on the client and server for the same
+   environment.** It is the JWT `iss`/`aud` value and the base of the JWKS URL.
+   A client URL on one side and a server URL on the other causes
+   `Invalid or expired token`.
+2. **`MONGODB_URI` on the client must be the reachable shared database**, not
+   `localhost` or a placeholder. If BetterAuth cannot read/write users, sessions,
+   or JWKS keys, sign-in returns `500` and `/api/auth/jwks` returns `500`.
+3. **Use the same `BETTER_AUTH_SECRET` wherever the same database is used.**
+   BetterAuth encrypts private JWKS keys with this secret. If local and live
+   share a database but use different secrets, the live JWKS endpoint cannot
+   decrypt the existing keys and JWT verification fails.
+4. **Redeploy the client after changing auth env values.** Vercel bakes
+   `NEXT_PUBLIC_*` values at build time and BetterAuth reads the rest at runtime.
+5. **Restart the local Express server after changing `BETTER_AUTH_URL`.** It
+   caches the remote JWKS per process.
+6. Set `CLIENT_URL` on the server to the client origin. Both
+   `https://rental-client-pearl.vercel.app` and `http://localhost:3000` are
+   accepted by CORS on either server deployment.
+7. Add the deployed client URL to the Google OAuth authorized origins if Google
    login is enabled.
+
+Verify a deployment with:
+
+```bash
+curl -i https://rental-client-pearl.vercel.app/api/auth/jwks
+curl -i -X OPTIONS https://rental-server-tan.vercel.app/users/me \
+  -H "Origin: https://rental-client-pearl.vercel.app" \
+  -H "Access-Control-Request-Method: GET" \
+  -H "Access-Control-Request-Headers: authorization,content-type"
+```
+
+The first request must return `200` with a `keys` array, and the second must
+return `204` with `Access-Control-Allow-Origin: https://rental-client-pearl.vercel.app`.
 
 ## Theme
 
