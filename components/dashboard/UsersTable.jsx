@@ -29,19 +29,21 @@ export default function UsersTable() {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setError("");
+    async function load() {
+      setLoading(true);
+      setError("");
 
-    fetchUsers()
-      .then((result) => {
+      try {
+        const result = await fetchUsers();
         if (!cancelled) setUsers(Array.isArray(result) ? result : []);
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!cancelled) setError(loadError.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

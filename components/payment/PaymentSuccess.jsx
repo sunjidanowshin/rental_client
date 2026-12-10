@@ -43,28 +43,31 @@ function PaymentSuccessContent() {
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    if (!sessionId) {
-      setStatus("error");
-      setError("The Stripe session id is missing from this link.");
-      return undefined;
-    }
-
     let cancelled = false;
 
-    setStatus("loading");
-    setError("");
+    async function load() {
+      if (!sessionId) {
+        setStatus("error");
+        setError("The Stripe session id is missing from this link.");
+        return;
+      }
 
-    confirmCheckout(sessionId)
-      .then((result) => {
+      setStatus("loading");
+      setError("");
+
+      try {
+        const result = await confirmCheckout(sessionId);
         if (cancelled) return;
         setBooking(result);
         setStatus("success");
-      })
-      .catch((confirmError) => {
+      } catch (confirmError) {
         if (cancelled) return;
         setError(confirmError.message);
         setStatus("error");
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

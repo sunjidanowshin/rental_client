@@ -55,12 +55,14 @@ export default function ProfileForm() {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setLoadError("");
+    async function load() {
+      setLoading(true);
+      setLoadError("");
 
-    fetchProfile()
-      .then((profile) => {
+      try {
+        const profile = await fetchProfile();
         if (cancelled) return;
+
         setEmail(profile?.email || "");
         setForm({
           name: profile?.name || "",
@@ -68,13 +70,14 @@ export default function ProfileForm() {
           phone: profile?.phone || "",
           address: profile?.address || "",
         });
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!cancelled) setLoadError(error.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

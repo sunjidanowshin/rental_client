@@ -14,19 +14,21 @@ export default function EditEquipment({ equipmentId }) {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setError("");
+    async function load() {
+      setLoading(true);
+      setError("");
 
-    fetchManagedEquipment(equipmentId)
-      .then((result) => {
+      try {
+        const result = await fetchManagedEquipment(equipmentId);
         if (!cancelled) setItem(result);
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!cancelled) setError(loadError.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

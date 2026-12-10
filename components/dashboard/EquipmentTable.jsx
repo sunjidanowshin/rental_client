@@ -48,23 +48,23 @@ export default function EquipmentTable() {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setError("");
+    async function load() {
+      setLoading(true);
+      setError("");
 
-    const request = isAdmin
-      ? fetchAllEquipment({ status: statusFilter })
-      : fetchMyEquipment();
-
-    request
-      .then((result) => {
+      try {
+        const result = isAdmin
+          ? await fetchAllEquipment({ status: statusFilter })
+          : await fetchMyEquipment();
         if (!cancelled) setItems(Array.isArray(result) ? result : []);
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!cancelled) setError(loadError.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

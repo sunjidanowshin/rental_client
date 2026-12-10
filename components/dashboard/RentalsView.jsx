@@ -108,19 +108,21 @@ export default function RentalsView() {
     let cancelled = false;
     const loader = LOADERS[role] || LOADERS.customer;
 
-    setLoading(true);
-    setError("");
+    async function load() {
+      setLoading(true);
+      setError("");
 
-    loader()
-      .then((items) => {
+      try {
+        const items = await loader();
         if (!cancelled) setBookings(Array.isArray(items) ? items : []);
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!cancelled) setError(loadError.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

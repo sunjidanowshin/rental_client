@@ -17,19 +17,21 @@ export default function FavoritesTable() {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setError("");
+    async function load() {
+      setLoading(true);
+      setError("");
 
-    fetchFavorites()
-      .then((items) => {
+      try {
+        const items = await fetchFavorites();
         if (!cancelled) setFavorites(Array.isArray(items) ? items : []);
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!cancelled) setError(loadError.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;

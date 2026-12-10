@@ -81,19 +81,23 @@ export default function AnalyticsView() {
   useEffect(() => {
     let cancelled = false;
 
-    setLoading(true);
-    setError("");
+    async function load() {
+      setLoading(true);
+      setError("");
 
-    authedFetch(isAdmin ? "/analytics/admin" : "/analytics/owner")
-      .then((result) => {
+      try {
+        const result = await authedFetch(
+          isAdmin ? "/analytics/admin" : "/analytics/owner",
+        );
         if (!cancelled) setData(result);
-      })
-      .catch((loadError) => {
+      } catch (loadError) {
         if (!cancelled) setError(loadError.message);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    }
+
+    load();
 
     return () => {
       cancelled = true;
