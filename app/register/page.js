@@ -5,13 +5,18 @@ export const metadata = {
   title: "Register",
 };
 
-export default function RegisterPage() {
+export default async function RegisterPage({ searchParams }) {
+  const params = await searchParams;
+
   return (
     <AuthShell
       title="Create your account"
       description="Join RentGear to rent equipment from verified owners — or list your own gear."
     >
-      <RegisterForm />
+      <RegisterForm
+        oauthError={params?.error}
+        oauthErrorDescription={params?.error_description}
+      />
     </AuthShell>
   );
 }

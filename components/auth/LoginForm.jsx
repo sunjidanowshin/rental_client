@@ -4,16 +4,30 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import AuthErrorAlert from "@/components/auth/AuthErrorAlert";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
+import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { signIn, useSession } from "@/lib/auth-client";
 import { isValidEmail } from "@/lib/validation";
 
 const INPUT_CLASSES =
   "h-12 w-full rounded-xl border border-base-300 bg-base-100 px-4 text-sm text-base-content outline-none transition placeholder:text-base-content/35 focus:border-primary focus:ring-2 focus:ring-primary/15";
 
-export default function LoginForm({ redirectTo = "/dashboard" }) {
+export default function LoginForm({
+  redirectTo = "/dashboard",
+  oauthError = "",
+  oauthErrorDescription = "",
+}) {
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const oauthErrorMessage = getAuthErrorMessage(
+    oauthError,
+    oauthErrorDescription,
+  );
+  const oauthErrorCallbackURL =
+    redirectTo === "/dashboard"
+      ? "/login?error=oauth"
+      : `/login?error=oauth&redirect=${encodeURIComponent(redirectTo)}`;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,6 +35,12 @@ export default function LoginForm({ redirectTo = "/dashboard" }) {
   const [rememberMe, setRememberMe] = useState(true);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (oauthErrorMessage) {
+      toast.error(oauthErrorMessage);
+    }
+  }, [oauthErrorMessage]);
 
   useEffect(() => {
     if (!isPending && session) {
@@ -72,7 +92,11 @@ export default function LoginForm({ redirectTo = "/dashboard" }) {
 
   return (
     <div>
-      <GoogleAuthButton callbackURL={redirectTo} />
+      <AuthErrorAlert message={oauthErrorMessage} className="mb-5" />
+      <GoogleAuthButton
+        callbackURL={redirectTo}
+        errorCallbackURL={oauthErrorCallbackURL}
+      />
 
       <div className="my-6 flex items-center gap-3">
         <span className="h-px flex-1 bg-base-300" />

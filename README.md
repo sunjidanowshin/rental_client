@@ -309,6 +309,17 @@ Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` and in the
 client Vercel project, then redeploy the client. The callback path follows
 BetterAuth's default: `<BETTER_AUTH_URL>/api/auth/callback/google`.
 
+Both values are required. If one is missing, Google sign-in stays disabled and
+the server logs the missing variable name. In production, an existing
+email/password account can sign in with Google using the same address: the
+account is linked automatically because Google verifies the email. OAuth users
+receive the same default `customer` role as email sign-ups, and their Google
+profile image is stored in `user.image`.
+
+Failed Google callbacks return to the login or register page with a readable
+message instead of a blank error page. The server also logs the underlying
+error with an `[auth]` prefix in the Vercel runtime logs.
+
 ### Run locally
 
 ```bash
@@ -360,9 +371,15 @@ npm run lint
 - The Express API independently verifies the Bearer token and role, so hiding a
   button is never the only protection.
 - The login and register pages include a Google button that calls
-  `signIn.social({ provider: "google" })`. Google sign-in uses the same
-  BetterAuth session and JWT flow as email login, and it activates only when
-  both Google environment variables exist.
+  `signIn.social({ provider: "google", callbackURL, errorCallbackURL })`.
+  Google sign-in uses the same BetterAuth session and JWT flow as email login,
+  and it activates only when both Google environment variables exist. Callback
+  failures return to `/login?error=oauth` or `/register?error=oauth` and show a
+  readable inline message.
+- BetterAuth account linking trusts Google's verified email, so users who
+  registered with email/password can later use Google with the same address.
+  `role` remains `input: false` with a `customer` default, so OAuth sign-up
+  cannot choose a role.
 
 ## Deployment Notes
 

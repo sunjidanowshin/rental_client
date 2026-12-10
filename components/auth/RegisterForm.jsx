@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import AuthErrorAlert from "@/components/auth/AuthErrorAlert";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
+import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { signUp, useSession } from "@/lib/auth-client";
 import {
   PASSWORD_RULES,
@@ -33,9 +35,16 @@ function describePasswordIssues(issues) {
   return `Password must contain ${phrases.slice(0, -1).join(", ")}, and ${phrases.at(-1)}.`;
 }
 
-export default function RegisterForm() {
+export default function RegisterForm({
+  oauthError = "",
+  oauthErrorDescription = "",
+}) {
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const oauthErrorMessage = getAuthErrorMessage(
+    oauthError,
+    oauthErrorDescription,
+  );
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -44,6 +53,12 @@ export default function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (oauthErrorMessage) {
+      toast.error(oauthErrorMessage);
+    }
+  }, [oauthErrorMessage]);
 
   useEffect(() => {
     if (!isPending && session) {
@@ -121,8 +136,10 @@ export default function RegisterForm() {
 
   return (
     <div>
+      <AuthErrorAlert message={oauthErrorMessage} className="mb-5" />
       <GoogleAuthButton
         callbackURL="/dashboard"
+        errorCallbackURL="/register?error=oauth"
         label="Sign up with Google"
       />
 

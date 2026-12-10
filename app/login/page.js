@@ -14,7 +14,11 @@ export default async function LoginPage({ searchParams }) {
       title="Welcome back"
       description="Login to book equipment, save your favourites, and track every rental."
     >
-      <LoginForm redirectTo={safeRedirect(params?.redirect)} />
+      <LoginForm
+        redirectTo={safeRedirect(params?.redirect)}
+        oauthError={params?.error}
+        oauthErrorDescription={params?.error_description}
+      />
     </AuthShell>
   );
 }
