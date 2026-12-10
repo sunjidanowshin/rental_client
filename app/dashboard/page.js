@@ -269,7 +269,7 @@ export default function DashboardPage() {
       </section>
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
@@ -295,14 +295,14 @@ export default function DashboardPage() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {cards.map((card) => (
             <StatCard key={card.label} {...card} />
           ))}
         </div>
       )}
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid auto-rows-fr gap-4 md:grid-cols-3">
         {actions.map((action) => (
           <Link
             key={action.href}

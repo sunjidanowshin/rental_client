@@ -374,7 +374,7 @@ export default function EquipmentBrowser({ initialFilters = EMPTY_FILTERS }) {
       ) : null}
 
       {showInitialLoading ? (
-        <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-7 grid auto-rows-fr gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
             <SkeletonCard key={index} />
           ))}
@@ -383,7 +383,7 @@ export default function EquipmentBrowser({ initialFilters = EMPTY_FILTERS }) {
 
       {!visibleError && !showInitialLoading && items.length > 0 ? (
         <div
-          className={`mt-7 grid gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${
+          className={`mt-7 grid auto-rows-fr gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${
             visibleLoading ? "opacity-60" : "opacity-100"
           }`}
         >

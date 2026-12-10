@@ -114,7 +114,7 @@ export default function Reviews() {
           </div>
         </motion.div>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
+        <div className="mt-10 grid auto-rows-fr gap-5 md:grid-cols-2">
           {REVIEWS.map((review, index) => (
             <motion.article
               key={review.name}

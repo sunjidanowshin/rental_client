@@ -61,7 +61,7 @@ export default function Features() {
           </p>
         </motion.div>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
+        <div className="mt-12 grid auto-rows-fr gap-5 md:grid-cols-3">
           {FEATURES.map((feature, index) => (
             <motion.article
               key={feature.title}
