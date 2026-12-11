@@ -12,6 +12,12 @@ import {
   todayInputValue,
   validateBooking,
 } from "@/lib/booking";
+import {
+  getAvailableQuantity,
+  getNextAvailableDate,
+  getOverlappingRanges,
+} from "@/lib/availability";
+import { fetchEquipmentAvailability } from "@/lib/api";
 import { createCheckout } from "@/lib/bookings";
 import { formatPrice, formatRentalType } from "@/lib/equipment";
 
@@ -85,6 +91,9 @@ export default function BookingModal({ item }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [availability, setAvailability] = useState(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
 
   const availableQuantity = Number(item.availableQuantity) || 0;
   const rentalUnitWord =
@@ -106,6 +115,44 @@ export default function BookingModal({ item }) {
     quantity,
   });
 
+  const totalQuantity = Math.max(
+    0,
+    Number(availability?.totalQuantity ?? availableQuantity) || 0,
+  );
+  const bookedRanges = Array.isArray(availability?.bookedRanges)
+    ? availability.bookedRanges
+    : [];
+  const hasValidRange = rentalDays > 0;
+  const selectedAvailable =
+    hasValidRange && availability
+      ? getAvailableQuantity(
+          totalQuantity,
+          bookedRanges,
+          form.rentalStartDate,
+          form.rentalEndDate,
+        )
+      : totalQuantity;
+  const overlappingRanges = hasValidRange
+    ? getOverlappingRanges(
+        bookedRanges,
+        form.rentalStartDate,
+        form.rentalEndDate,
+      )
+    : [];
+  const reservedForSelection = hasValidRange
+    ? Math.max(0, totalQuantity - selectedAvailable)
+    : 0;
+  const fullyBooked =
+    Boolean(availability) && hasValidRange && selectedAvailable === 0;
+  const nextAvailableDate = fullyBooked
+    ? getNextAvailableDate(
+        totalQuantity,
+        bookedRanges,
+        form.rentalStartDate,
+      )
+    : null;
+  const maxSelectable = hasValidRange ? selectedAvailable : totalQuantity;
+
   useEffect(() => {
     if (!open) return;
 
@@ -124,6 +171,28 @@ export default function BookingModal({ item }) {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
+
+  async function loadAvailability() {
+    setAvailabilityLoading(true);
+    setAvailabilityError("");
+
+    try {
+      const data = await fetchEquipmentAvailability(item.id);
+      setAvailability(data);
+    } catch (error) {
+      setAvailability(null);
+      setAvailabilityError(
+        error.message || "Availability could not be loaded.",
+      );
+    } finally {
+      setAvailabilityLoading(false);
+    }
+  }
+
+  function openModal() {
+    setOpen(true);
+    loadAvailability();
+  }
 
   function updateField(field, value) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -144,9 +213,24 @@ export default function BookingModal({ item }) {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (submitting) return;
+    if (submitting || availabilityLoading) return;
 
-    const nextErrors = validateBooking(form, { availableQuantity });
+    if (fullyBooked) {
+      setErrors({
+        requiredQuantity:
+          "Every unit is booked for these dates. Choose different dates.",
+      });
+      toast.error("Those dates are fully booked", {
+        description: nextAvailableDate
+          ? `Available from ${formatDate(nextAvailableDate)}.`
+          : "Choose a different rental period.",
+      });
+      return;
+    }
+
+    const nextErrors = validateBooking(form, {
+      availableQuantity: hasValidRange ? selectedAvailable : totalQuantity,
+    });
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -184,7 +268,9 @@ export default function BookingModal({ item }) {
     } catch (error) {
       setSubmitting(false);
       toast.error("Could not start the payment", {
-        description: error.message,
+        description:
+          error?.message ||
+          "The server did not return an error message. Please try again.",
       });
     }
   }
@@ -193,7 +279,7 @@ export default function BookingModal({ item }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openModal}
         disabled={!item.isAvailable}
         className="btn btn-primary w-full font-semibold shadow-sm shadow-primary/20 disabled:bg-base-300 disabled:text-base-content/40"
       >
@@ -231,7 +317,7 @@ export default function BookingModal({ item }) {
                   <p className="mt-1 text-sm text-base-content/55">
                     {formatPrice(item.rentalPrice)} /{" "}
                     {formatRentalType(item.rentalType).toLowerCase()} •{" "}
-                    {availableQuantity} available
+                    {totalQuantity} unit{totalQuantity === 1 ? "" : "s"} total
                   </p>
                 </div>
                 <button
@@ -286,16 +372,22 @@ export default function BookingModal({ item }) {
                     id="required-quantity"
                     label="Quantity"
                     error={errors.requiredQuantity}
-                    hint={`Up to ${availableQuantity} unit${
-                      availableQuantity === 1 ? "" : "s"
-                    } per booking.`}
+                    hint={
+                      hasValidRange && !availabilityError
+                        ? `${selectedAvailable} of ${totalQuantity} unit${
+                            totalQuantity === 1 ? " is" : "s are"
+                          } free for these dates.`
+                        : `Up to ${totalQuantity} unit${
+                            totalQuantity === 1 ? "" : "s"
+                          } per booking.`
+                    }
                   >
                     <input
                       id="required-quantity"
                       type="number"
                       inputMode="numeric"
                       min="1"
-                      max={availableQuantity}
+                      max={Math.max(0, maxSelectable)}
                       step="1"
                       value={form.requiredQuantity}
                       onChange={(event) =>
@@ -371,6 +463,85 @@ export default function BookingModal({ item }) {
                   </div>
                 </div>
 
+                <div className="mx-5 mb-4 sm:mx-6">
+                  {availabilityLoading ? (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2 rounded-xl border border-base-300 bg-base-200/50 px-3.5 py-3 text-xs font-semibold text-base-content/60"
+                    >
+                      <span className="loading loading-spinner loading-xs text-primary" />
+                      Checking live availability…
+                    </div>
+                  ) : fullyBooked ? (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-error/25 bg-error/5 p-3.5"
+                    >
+                      <p className="text-sm font-bold text-base-content">
+                        {nextAvailableDate
+                          ? `Available from ${formatDate(nextAvailableDate)}`
+                          : "Fully booked"}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-base-content/60">
+                        All {totalQuantity} unit
+                        {totalQuantity === 1 ? " is" : "s are"} already booked
+                        for the dates you selected. Choose a different rental
+                        period to continue.
+                      </p>
+                    </div>
+                  ) : availabilityError ? (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-warning/30 bg-warning/10 p-3.5"
+                    >
+                      <p className="text-sm font-bold text-base-content">
+                        Live availability could not be loaded
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-base-content/60">
+                        {availabilityError} The server will re-check availability
+                        when you continue to payment.
+                      </p>
+                    </div>
+                  ) : hasValidRange && reservedForSelection > 0 ? (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-warning/30 bg-warning/10 p-3.5"
+                    >
+                      <p className="text-sm font-bold text-base-content">
+                        Some units are already booked for these dates
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-base-content/60">
+                        {selectedAvailable} of {totalQuantity} unit
+                        {totalQuantity === 1 ? "" : "s"} free between{" "}
+                        {formatDate(form.rentalStartDate)} and{" "}
+                        {formatDate(form.rentalEndDate)}.{" "}
+                        {overlappingRanges.length} existing booking
+                        {overlappingRanges.length === 1 ? "" : "s"} overlap
+                        {overlappingRanges.length === 1 ? "s" : ""} your dates.
+                      </p>
+                    </div>
+                  ) : hasValidRange && availability ? (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-success/25 bg-success/5 p-3.5"
+                    >
+                      <p className="text-sm font-bold text-base-content">
+                        All {totalQuantity} unit
+                        {totalQuantity === 1 ? " is" : "s are"} available
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-base-content/60">
+                        No paid or confirmed bookings overlap{" "}
+                        {formatDate(form.rentalStartDate)} –{" "}
+                        {formatDate(form.rentalEndDate)}.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="rounded-xl border border-base-300 bg-base-200/40 px-3.5 py-3 text-xs leading-relaxed text-base-content/55">
+                      Choose your rental dates to see how many units are free.
+                    </p>
+                  )}
+                </div>
+
                 <div className="mx-5 mb-5 rounded-2xl border border-base-300 bg-base-200/60 p-4 sm:mx-6 sm:mb-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -411,8 +582,8 @@ export default function BookingModal({ item }) {
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    aria-busy={submitting}
+                    disabled={submitting || availabilityLoading || fullyBooked}
+                    aria-busy={submitting || availabilityLoading}
                     className="btn btn-primary font-semibold shadow-sm shadow-primary/20"
                   >
                     {submitting ? (
@@ -420,6 +591,13 @@ export default function BookingModal({ item }) {
                         <span className="loading loading-spinner loading-xs" />
                         Opening checkout…
                       </>
+                    ) : availabilityLoading ? (
+                      <>
+                        <span className="loading loading-spinner loading-xs" />
+                        Checking availability…
+                      </>
+                    ) : fullyBooked ? (
+                      "Fully booked for these dates"
                     ) : (
                       "Continue to payment"
                     )}

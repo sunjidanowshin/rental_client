@@ -2,8 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrivateRoute from "@/components/auth/PrivateRoute";
+import AvailabilityPanel from "@/components/equipment/AvailabilityPanel";
 import EquipmentActions from "@/components/equipment/EquipmentActions";
-import { fetchEquipmentById } from "@/lib/api";
+import { fetchEquipmentAvailability, fetchEquipmentById } from "@/lib/api";
 import { formatPrice, formatRentalType } from "@/lib/equipment";
 
 export const metadata = {
@@ -34,17 +35,28 @@ function DetailRow({ label, value }) {
 export default async function EquipmentDetailsPage({ params }) {
   const { id } = await params;
 
-  let item;
+  const [itemResult, availabilityResult] = await Promise.allSettled([
+    fetchEquipmentById(id),
+    fetchEquipmentAvailability(id),
+  ]);
 
-  try {
-    item = await fetchEquipmentById(id);
-  } catch {
+  if (itemResult.status === "rejected") {
     notFound();
   }
+
+  const item = itemResult.value;
 
   if (!item?.id) {
     notFound();
   }
+
+  const availability =
+    availabilityResult.status === "fulfilled" ? availabilityResult.value : null;
+  const availabilityError =
+    availabilityResult.status === "rejected"
+      ? availabilityResult.reason?.message ||
+        "Availability could not be loaded."
+      : "";
 
   const ownerInitials = getInitials(item.owner?.name);
 
@@ -130,6 +142,12 @@ export default async function EquipmentDetailsPage({ params }) {
                 />
               </dl>
             </article>
+
+            <AvailabilityPanel
+              availability={availability}
+              fallbackQuantity={item.availableQuantity}
+              error={availabilityError}
+            />
 
             <article className="mt-6 rounded-3xl border border-base-300 bg-base-100 p-6 shadow-sm shadow-base-content/5 sm:p-8">
               <h2 className="text-xl font-extrabold tracking-tight text-base-content">
