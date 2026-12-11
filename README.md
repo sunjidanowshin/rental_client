@@ -11,8 +11,8 @@ API; the browser never receives a Stripe secret key.
 
 ## Live URL
 
-- **Client:** https://your-client.vercel.app _(update after deployment)_
-- **API:** https://your-server.vercel.app _(update after deployment)_
+- **Client:** https://rental-client-pearl.vercel.app
+- **API:** https://rental-server-tan.vercel.app
 
 ## Purpose
 
@@ -73,8 +73,9 @@ review platform-wide analytics.
   - search by name, location, or category
   - category, rental type, price range, and availability filters
   - price low-to-high, price high-to-low, and recently added sorting
-- Equipment details page with images, description, owner, rental terms, and
-  availability.
+- Equipment details page with images, description, owner, rental terms, live
+  availability, booked date ranges, and an **Available from** date when every
+  unit is reserved.
 - Custom 404 page, loading skeletons, empty states, and a runtime error page.
 
 ### Authentication and authorization
@@ -121,8 +122,10 @@ review platform-wide analytics.
 
 ### Payments and UX
 
-- Booking modal validates dates, quantity, contact details, and address, then
-  redirects to Stripe Checkout.
+- Booking modal validates dates, quantity, contact details, and address, warns
+  when the selected dates overlap existing bookings, shows how many units are
+  free, then redirects to Stripe Checkout. A failed checkout always surfaces the
+  real server message in a toast and re-enables the confirm button.
 - Payment success page confirms the session and displays the booking result.
 - Payment cancel page explains that no charge was made.
 - Loading skeletons, empty states, retry states, and toast feedback throughout.
@@ -234,6 +237,7 @@ All protected requests send `Authorization: Bearer <BetterAuth JWT>` through
 | Endpoint | Used by |
 | --- | --- |
 | `GET /equipment`, `GET /equipment/featured`, `GET /equipment/:id` | Public catalogue and details |
+| `GET /equipment/:id/availability` | Equipment details and booking modal availability |
 | `GET/PATCH /users/me` | Profile page |
 | `GET /favorites`, `POST /favorites`, `DELETE /favorites/:equipmentId` | Favorites |
 | `POST /bookings/checkout` | Booking modal and Stripe Checkout |
